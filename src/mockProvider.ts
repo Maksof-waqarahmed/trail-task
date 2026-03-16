@@ -1,21 +1,16 @@
 import { PhoneNumberInputs, ProviderResponse } from './types';
 
 export async function fetchFromProvider(inputs: PhoneNumberInputs): Promise<ProviderResponse> {
-  console.log('📞 Calling expensive 3rd-party provider...', JSON.stringify(inputs));
-
   await new Promise(resolve => setTimeout(resolve, 2000));
 
   const mockPhoneNumber = generateMockPhone(inputs);
 
-  const response: ProviderResponse = {
+  return {
     phone_number: mockPhoneNumber,
     status: mockPhoneNumber ? 'found' : 'not_found',
     confidence: mockPhoneNumber ? Math.random() * 0.3 + 0.7 : undefined,
     timestamp: Date.now()
   };
-
-  console.log('✅ Provider responded:', response);
-  return response;
 }
 
 function generateMockPhone(inputs: PhoneNumberInputs): string | null {

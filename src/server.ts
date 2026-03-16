@@ -10,22 +10,12 @@ app.use(cors());
 app.use(express.json());
 
 // Request logging middleware
-app.use((req: Request, res: Response, next: NextFunction) => {
+app.use((req: Request, _res: Response, next: NextFunction) => {
   const timestamp = new Date().toISOString();
   console.log(`[${timestamp}] ${req.method} ${req.path}`);
   next();
 });
 
-// ============================================================================
-// ROUTES
-// ============================================================================
-
-/**
- * POST /api/phone-lookup
- * Main endpoint for phone number lookup
- *
- * Body: PhoneNumberInputs (any combination of 9 fields)
- */
 app.post('/api/phone-lookup', async (req: Request, res: Response) => {
   const startTime = Date.now();
 
@@ -201,7 +191,7 @@ app.use((req: Request, res: Response) => {
 });
 
 
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error('Unhandled error:', err);
   res.status(500).json({
     success: false,

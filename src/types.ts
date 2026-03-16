@@ -17,20 +17,6 @@ export interface ProviderResponse {
   timestamp?: number;
 }
 
-export interface CachedRecord {
-  data: ProviderResponse;
-  cachedAt: number;
-  inputs: PhoneNumberInputs;
-}
-
-export interface NormalizedInputs {
-  firstName?: string;
-  lastName?: string;
-  linkedinId?: string;
-  companyDomain?: string;
-  email?: string;
-}
-
 export interface PersonRecord {
   id: string;
   phone_number: string | null;

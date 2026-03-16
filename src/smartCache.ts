@@ -29,14 +29,9 @@ function makeInFlightKey(inputs: PhoneNumberInputs): string {
 }
 
 export async function getPhoneNumber(inputs: PhoneNumberInputs): Promise<ProviderResponse> {
-  const requestId = Math.random().toString(36).substring(7);
-  console.log(`\n🔍 [${requestId}] Request:`, JSON.stringify(inputs));
-
-  // ── Cache lookup (5-layer person store) ──────────────────────────────────
   const match = personStore.findMatch(inputs);
   if (match) {
-    personStore.enrichRecord(match.record, inputs); // store any new identifiers
-    console.log(`⚡ [${requestId}] Returning from cache (${match.matchedBy})`);
+    personStore.enrichRecord(match.record, inputs);
     return {
       phone_number: match.record.phone_number,
       status: match.record.status,
@@ -45,27 +40,16 @@ export async function getPhoneNumber(inputs: PhoneNumberInputs): Promise<Provide
     };
   }
 
-  // ── De-duplicate in-flight requests ──────────────────────────────────────
   const inFlightKey = makeInFlightKey(inputs);
   if (inFlightTracker.has(inFlightKey)) {
-    console.log(`⏳ [${requestId}] Waiting for in-flight request...`);
     return await inFlightTracker.get(inFlightKey)!;
   }
 
-  // ── Hit provider ──────────────────────────────────────────────────────────
-  console.log(`🚀 [${requestId}] Cache MISS — calling provider`);
   const providerPromise = fetchFromProvider(inputs).then(result => {
     personStore.createRecord(inputs, result);
-    console.log(`✅ [${requestId}] Provider done, record saved`);
     return result;
   });
 
   inFlightTracker.set(inFlightKey, providerPromise);
-
-  try {
-    return await providerPromise;
-  } catch (error) {
-    console.error(`❌ [${requestId}] Provider failed:`, error);
-    throw error;
-  }
+  return await providerPromise;
 }
