@@ -1,9 +1,7 @@
 {
   "info": {
-    "name": "Phone Cache API",
-    "description": "B2B Phone Number Lookup with Smart Caching",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "version": "1.0.0"
+    "name": "Phone Lookup — Cache Test",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
@@ -14,7 +12,7 @@
   ],
   "item": [
     {
-      "name": "Single Phone Lookup",
+      "name": "Phone Lookup",
       "request": {
         "method": "POST",
         "header": [
@@ -25,7 +23,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"first_name\": \"John\",\n  \"last_name\": \"Doe\",\n  \"linkedin_id\": \"johndoe\",\n  \"linkedin_profile_url\": \"https://www.linkedin.com/in/johndoe\",\n  \"company_name\": \"Acme Corp\",\n  \"company_website\": \"https://acme.com\",\n  \"job_title\": \"Software Engineer\",\n  \"email\": \"john.doe@acme.com\",\n  \"city\": \"San Francisco\"\n}",
+          "raw": "// Person: John Doe\n// Run in order — one at a time\n// cached:false = API hit (~2s) | cached:true = Cache hit (~0ms)\n\n// ── STEP 1 ── Run first — seeds the cache (API hit)\n{ \"linkedin_profile_url\": \"https://linkedin.com/in/john-doe\" }\n\n// ── STEP 2 ── [L1] LinkedIn ID exact\n// { \"linkedin_id\": \"john-doe\" }\n\n// ── STEP 3 ── [L1] LinkedIn URL with www + trailing slash\n// { \"linkedin_profile_url\": \"https://www.linkedin.com/in/john-doe/\" }\n\n// ── STEP 4 ── [L3] Email — name extracted: john + doe => hit\n// { \"email\": \"john.doe@anycompany.com\" }\n\n// ── STEP 5 ── [L4] LinkedIn slug with number — name extracted: john + doe => hit\n// { \"linkedin_id\": \"john-doe-99999\" }\n\n// ── STEP 6 ── [L5] First + Last name only\n// { \"first_name\": \"John\", \"last_name\": \"Doe\" }\n\n// ── STEP 7 ── [L5] Name + Company — enriches record with new domain\n// { \"first_name\": \"John\", \"last_name\": \"Doe\", \"company_website\": \"https://acme.com\" }\n\n// ── STEP 8 ── [MISS] Different person — API hit (new record)\n// { \"first_name\": \"Alice\", \"last_name\": \"Johnson\" }\n",
           "options": {
             "raw": {
               "language": "json"
@@ -36,35 +34,7 @@
           "raw": "{{base_url}}/api/phone-lookup",
           "host": ["{{base_url}}"],
           "path": ["api", "phone-lookup"]
-        },
-        "description": "All 9 fields example. You can use ANY combination:\n\nMinimal examples:\n- Just linkedin_profile_url\n- Just linkedin_id\n- Just email\n- Just first_name + last_name\n- Just first_name + last_name + company_website\n- Just city (will use fallback hash)\n- Just job_title (will use fallback hash)\n\nNote: city, job_title, company_name are accepted but not used for primary cache keys."
-      }
-    },
-    {
-      "name": "Batch Phone Lookup",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"requests\": [\n    {\n      \"linkedin_profile_url\": \"https://linkedin.com/in/johndoe\"\n    },\n    {\n      \"email\": \"jane@example.com\"\n    },\n    {\n      \"first_name\": \"Bob\",\n      \"last_name\": \"Smith\",\n      \"company_website\": \"microsoft.com\"\n    },\n    {\n      \"linkedin_id\": \"elonmusk\"\n    },\n    {\n      \"first_name\": \"Alice\",\n      \"last_name\": \"Johnson\"\n    }\n  ]\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{base_url}}/api/phone-lookup/batch",
-          "host": ["{{base_url}}"],
-          "path": ["api", "phone-lookup", "batch"]
-        },
-        "description": "Batch lookup with different input combinations"
+        }
       }
     }
   ]

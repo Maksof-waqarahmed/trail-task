@@ -1,67 +1,71 @@
 import { PhoneNumberInputs, ProviderResponse } from './types';
 import { fetchFromProvider } from './mockProvider';
-import { generateCacheKeys } from './cacheKeyGenerator';
-import { cacheStorage } from './cacheStorage';
+import { personStore } from './personStore';
 
 class InFlightTracker {
-  private inFlightRequests: Map<string, Promise<ProviderResponse>> = new Map();
+  private inFlight: Map<string, Promise<ProviderResponse>> = new Map();
 
-  has(key: string): boolean {
-    return this.inFlightRequests.has(key);
-  }
-
-  get(key: string): Promise<ProviderResponse> | undefined {
-    return this.inFlightRequests.get(key);
-  }
+  has(key: string): boolean { return this.inFlight.has(key); }
+  get(key: string): Promise<ProviderResponse> | undefined { return this.inFlight.get(key); }
 
   set(key: string, promise: Promise<ProviderResponse>): void {
-    this.inFlightRequests.set(key, promise);
-    promise.finally(() => {
-      this.inFlightRequests.delete(key);
-    });
+    this.inFlight.set(key, promise);
+    promise.finally(() => this.inFlight.delete(key));
   }
 }
 
 const inFlightTracker = new InFlightTracker();
 
+function makeInFlightKey(inputs: PhoneNumberInputs): string {
+  return [
+    inputs.linkedin_id,
+    inputs.linkedin_profile_url,
+    inputs.email,
+    inputs.first_name,
+    inputs.last_name,
+    inputs.company_website,
+    inputs.company_name,
+  ].filter(Boolean).join('|') || JSON.stringify(inputs);
+}
+
 export async function getPhoneNumber(inputs: PhoneNumberInputs): Promise<ProviderResponse> {
   const requestId = Math.random().toString(36).substring(7);
-  console.log(`\n🔍 [${requestId}] Request received:`, JSON.stringify(inputs));
+  console.log(`\n🔍 [${requestId}] Request:`, JSON.stringify(inputs));
 
-  const cacheKeys = generateCacheKeys(inputs);
-  const primaryKey = cacheKeys[0];
-
-  console.log(`🔑 [${requestId}] Generated cache keys:`, cacheKeys);
-
-  const cachedResult = cacheStorage.getFromAnyKey(cacheKeys);
-  if (cachedResult) {
-    console.log(`⚡ [${requestId}] Returning cached result (instant)`);
-    return cachedResult.record.data;
+  // ── Cache lookup (5-layer person store) ──────────────────────────────────
+  const match = personStore.findMatch(inputs);
+  if (match) {
+    personStore.enrichRecord(match.record, inputs); // store any new identifiers
+    console.log(`⚡ [${requestId}] Returning from cache (${match.matchedBy})`);
+    return {
+      phone_number: match.record.phone_number,
+      status: match.record.status,
+      confidence: match.record.confidence,
+      timestamp: match.record.cachedAt,
+    };
   }
 
-  console.log(`❌ [${requestId}] Cache MISS`);
+  // ── De-duplicate in-flight requests ──────────────────────────────────────
+  const inFlightKey = makeInFlightKey(inputs);
+  if (inFlightTracker.has(inFlightKey)) {
+    console.log(`⏳ [${requestId}] Waiting for in-flight request...`);
+    return await inFlightTracker.get(inFlightKey)!;
+  }
 
-  if (inFlightTracker.has(primaryKey)) {
-    console.log(`⏳ [${requestId}] Waiting for existing in-flight request...`);
-    const existingPromise = inFlightTracker.get(primaryKey)!;
-    const result = await existingPromise;
-    console.log(`✅ [${requestId}] Received result from in-flight request`);
+  // ── Hit provider ──────────────────────────────────────────────────────────
+  console.log(`🚀 [${requestId}] Cache MISS — calling provider`);
+  const providerPromise = fetchFromProvider(inputs).then(result => {
+    personStore.createRecord(inputs, result);
+    console.log(`✅ [${requestId}] Provider done, record saved`);
     return result;
-  }
+  });
 
-  console.log(`🚀 [${requestId}] Initiating new provider request...`);
-
-  const providerPromise = fetchFromProvider(inputs);
-  inFlightTracker.set(primaryKey, providerPromise);
+  inFlightTracker.set(inFlightKey, providerPromise);
 
   try {
-    const result = await providerPromise;
-    cacheStorage.setMultiple(cacheKeys, result, inputs);
-    console.log(`✅ [${requestId}] Provider call completed and cached`);
-    return result;
+    return await providerPromise;
   } catch (error) {
-    console.error(`❌ [${requestId}] Provider call failed:`, error);
+    console.error(`❌ [${requestId}] Provider failed:`, error);
     throw error;
   }
 }
-

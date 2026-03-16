@@ -30,3 +30,18 @@ export interface NormalizedInputs {
   companyDomain?: string;
   email?: string;
 }
+
+export interface PersonRecord {
+  id: string;
+  phone_number: string | null;
+  status: 'found' | 'not_found' | 'error';
+  confidence?: number;
+  linkedinIds: string[];
+  emails: string[];
+  firstNames: string[];
+  lastNames: string[];
+  companyDomains: string[];
+  companyNames: string[];
+  cachedAt: number;
+  lastUpdated: number;
+}
